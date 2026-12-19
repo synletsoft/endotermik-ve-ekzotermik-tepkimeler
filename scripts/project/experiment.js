@@ -24,16 +24,15 @@ export const SETTINGS = Object.freeze({
 	spoonLoadedOffsetY: -105,
 	spoonPourApproachSeconds: 0.42,
 	waterLastFrame: 189,
+	mixFPS: 24,
 	thermometerApproachSeconds: 0.45,
 	thermometerInsertSeconds: 0.8,
 	nh4cl: {
-		seconds: 18,
 		temperature: 12,
 		pourAnimation: "dokulme2",
 		finalAnimation: "son2"
 	},
 	ch3coona: {
-		seconds: 22,
 		temperature: 50,
 		pourAnimation: "dokulme",
 		finalAnimation: "son"
@@ -548,10 +547,16 @@ export class EnergyExperiment {
 			if (this.stage === "mixing") {
 				this.mixTime += dt;
 				const config = SETTINGS[this.salt];
-				const progress = clamp(this.mixTime / config.seconds, 0, 1);
+				// The two animation tracks share a clock. Pausing preserves the exact frame.
+				const frame = Math.min(SETTINGS.waterLastFrame, Math.floor(this.mixTime * SETTINGS.mixFPS));
+				const progress = frame / SETTINGS.waterLastFrame;
 				const dissolved = smooth(progress);
-				this.spoon.opacity = 1 - dissolved;
-				this.water.animationFrame = Math.round(dissolved * SETTINGS.waterLastFrame);
+				this.water.animationFrame = frame;
+				// The two supplied particle sequences already include the fade-out.
+				if (this.spoon.animationFrame !== frame) {
+					this.spoon.animationFrame = frame;
+					this.spoon.setSize(this.spoon.imageWidth, this.spoon.imageHeight);
+				}
 				this.temperature = 25 + (config.temperature - 25) * dissolved;
 				// Frame 0 has the highest column, frame 30 the lowest; never use blank 31.
 				this.updateTemperatureDisplay();
